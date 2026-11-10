@@ -32,7 +32,7 @@ class App
         // When creating new databases use this db as template
         "databaseTemplate" => "template_geocloud",
         // Master password for admin. MD5 hashed.
-        "masterPw" => "8ace28d206750aa2dcee00a3312e7345",
+        "masterPw" => "xxxxx",
         // Default encoding when uploading data files. If not set it defaults to UTF8
         "encoding" => "UTF8",
         // Trust these IPs
@@ -41,8 +41,8 @@ class App
         ],
         "github" => [
             // Fill with your GitHub OAuth app credentials
-            "clientId" => "Ov23liH0qZetfaZfGQuk",
-            "clientSecret" => "cec3c3b7b05a18c314b3e15825d5b31c75d36aa9",
+            "clientId" => "abc",
+            "clientSecret" => "xxxx",
         ],
     ];
 
