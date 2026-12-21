@@ -39,8 +39,8 @@ services:
     image: postgis/postgis:16-3.4
     container_name: postgres
     restart: unless-stopped
-    ports:
-      - "5433:5432"
+#    ports:
+#      - "5433:5432"
     env_file: conn.env
 #   volumes:
 #     - pgdata:/var/lib/postgresql/data
