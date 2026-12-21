@@ -3,13 +3,13 @@ networks:
     external: false
 
 services:
-  centia-io-http:
-    container_name: centia-io-http
+  gc2-http:
+    container_name: gc2-http
     build:
       context: .
       dockerfile: Dockerfile
       target: http
-    image: centia/centia-io:http
+    image: gc2:http
     ports:
       - "81:80"
     networks:
@@ -19,13 +19,13 @@ services:
     depends_on:
       - postgres
 
-  centia-io-event:
-    container_name: centia-io-event
+  gc2-event:
+    container_name: gc2-event
     build:
       context: .
       dockerfile: Dockerfile
       target: event
-    image: centia/centia-io:event
+    image: gc2:event
     ports:
       - "82:80"
     networks:
@@ -55,11 +55,3 @@ services:
 
 volumes:
   pgdata:
-
-
-
-
-
-
-
-

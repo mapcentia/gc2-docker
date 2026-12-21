@@ -10,7 +10,7 @@ class App
             "rateLimitWindowSeconds" => 10, // only used if mode is sliding
             "rateLimitPerMinute" => 120,
         ],
-        "host" => "https://api.centia.io",
+        "host" => "http://localhost:8080",
         "insertCost" => true,
         "memoryLimit" => "1024M",
         "SqlApiSettings" => [

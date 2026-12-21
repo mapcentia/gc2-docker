@@ -1,17 +1,17 @@
-# Centia.io Docker
+# GC2 Docker
 
-This repository provides a Docker-based setup for running the Centia.io stack with FrankenPHP (Caddy), 
+This repository provides a Docker-based setup for running the GC2 stack with FrankenPHP (Caddy), 
 PostgreSQL/PostGIS, and Redis. 
 It includes two app services (HTTP and WebSocket), a Postgres/PostGIS database, and Redis for caching.
 
 After installation, you can access the system with the CLI:
 
 ```bash
-npm install -g @centia-io/cli
-centia connect http://localhost:81
-centia login
+npm install -g @mapcentia/gc2-cli
+gc2 connect http://localhost:81
+gc2 login
 ```
-See [Getting started](https://centia.io/docs/start) for more details.
+See [Getting started](https://gc2.io/docs/start) for more details.
 
 ## Prerequisites
 - Docker Desktop or Docker Engine + Docker Compose v2
@@ -33,12 +33,12 @@ To stop: `docker compose down`
 
 ## Services overview
 Defined in `docker-compose.yml`:
-- centia-io-http
+- gc2-http
   - Builds target `http` from `Dockerfile`
   - Exposes port 81 → 80 in container
   - Loads env from `conn.env`
   - Depends on `postgres`
-- centia-io-event
+- gc2-event
   - Builds target `event` from `Dockerfile`
   - WebSocket service exposed at ws://localhost:82 (host) → 80 (container)
   - Loads env from `conn.env`
@@ -84,7 +84,7 @@ After enabling, run `docker compose up -d` again.
 ## Common commands
 - Build and start: `docker compose up --build -d`
 - View logs: `docker compose logs -f --tail=100`
-- Rebuild a single service: `docker compose build centia-io-http && docker compose up -d centia-io-http`
+- Rebuild a single service: `docker compose build gc2-http && docker compose up -d gc2-http`
 - Stop and remove: `docker compose down`
 - Clean images (careful): `docker image prune -f`
 
@@ -98,28 +98,28 @@ After enabling, run `docker compose up -d` again.
   - `docker compose logs postgres` to inspect database logs.
 - Rebuild after changing app config or PHP settings: `docker compose up --build -d`.
 
-# Centia.io Database Install System
+# GC2 Database Install System
 
-Below explains how to use the Centia.io database installer at `http://localhost:81/install/`. It helps you:
+Below explains how to use the GC2 database installer at `http://localhost:81/install/`. It helps you:
 
 - Verify the environment and list available PostgreSQL databases.
-- Install required PostGIS extensions and the Centia.io `settings` schema into a selected database.
-    - The settings schema is the only required schema for Centia.io to work. The installer doesn't change anything else in the database.
+- Install required PostGIS extensions and the GC2 `settings` schema into a selected database.
+    - The settings schema is the only required schema for GC2 to work. The installer doesn't change anything else in the database.
 - Create the global `mapcentia` user database (if missing) and run its migrations.
 - Elevate PostgreSQL credentials when necessary (insufficient privileges or connection failures).
 - Create the owner user for a newly prepared database.
 
 ## Overview
-The database install system lets you set up Centia.io on the PostgreSQL/PostGIS cluster. 
+The database install system lets you set up GC2 on the PostgreSQL/PostGIS cluster. 
 It performs the following:
 
 - Checks that your server environment is ready (PHP and writable directories).
 - For each non-system database, detects whether PostGIS and the `settings` schema are present.
 - Allows you to initialize databases by creating PostGIS extensions and the settings schema.
-- Runs a set of post-install SQL scripts needed by Centia.io. The first and last scripts are critical and must succeed (re-run is supported).
+- Runs a set of post-install SQL scripts needed by GC2. The first and last scripts are critical and must succeed (re-run is supported).
 - After a successful prepare, prompts you to create the owner user for that database.
 - After a successful user database creation, prompts yoor to change the ownership of the prepare database and its schema.
-- Ensures the global `mapcentia` database exists and is migrated (stores Centia.io users and related metadata).
+- Ensures the global `mapcentia` database exists and is migrated (stores GC2 users and related metadata).
 
 
 ## Configuration and credentials
@@ -128,7 +128,7 @@ The installer uses connection parameters from environment variables (preferred) 
 
 - `POSTGRES_HOST` (e.g., `postgres`)
 - `POSTGRES_DB` (default: `postgres`)
-- `POSTGRES_USER` (e.g., `centia`)
+- `POSTGRES_USER` (e.g., `gc2`)
 - `POSTGRES_PORT` (default: `5432`)
 - `POSTGRES_PASSWORD`
 - `POSTGRES_PGBOUNCER` (default: `false`)
@@ -148,21 +148,21 @@ What it does:
 - Checks write access to `app/tmp`.
 - Lists PostgreSQL databases and, for each non-system DB, indicates:
     - PostGIS: OK / Missing
-    - Centia.io settings schema: OK / Missing
+    - GC2 settings schema: OK / Missing
 - If `mapcentia` database is missing, shows a warning with a button to create it (`http://localhost:81/userdatabase.php`).
 - For databases missing requirements, shows an “Install” action that links to `http://localhost:81/prepare.php?db=<name>`.
 
 System databases that are ignored by the prepare action include: `template0`, `template1`, `postgres`, `postgis_template`, `mapcentia`, `rdsadmin`.
 
 
-### 2) Prepare a database for Centia.io: `http://localhost:81/install/prepare.php?db=<yourdb>`
-Use this page to initialize a specific database for Centia.io.
+### 2) Prepare a database for GC2: `http://localhost:81/install/prepare.php?db=<yourdb>`
+Use this page to initialize a specific database for GC2.
 
 Steps performed:
 1) Connect to the selected database using the configured credentials. If connection fails, an elevation form is displayed to retry with different credentials.
 2) Create PostGIS extensions (uses `CREATE EXTENSION postgis_raster CASCADE`).
     - If insufficient privileges (SQLSTATE `42501`), you will be prompted for elevated credentials.
-3) Create the Centia.io settings schema.
+3) Create the GC2 settings schema.
     - Duplicate schema (SQLSTATE `42P06`) is treated as already installed and not a fatal error.
     - Insufficient privileges (SQLSTATE `42501`) prompts for elevated credentials.
 4) Run post-install SQL scripts. For each script the page shows a badge:
@@ -172,7 +172,7 @@ Steps performed:
 5) On overall success (first and last scripts are OK), a green success message appears and you are prompted to create the owner user for this database:
     - Provide an email and password.
     - The user’s `name` is set to the database name.
-    - This creates the owner (super) user entry within Centia.io.
+    - This creates the owner (super) user entry within GC2.
 6) On user creation success, you are prompted to change ownership of the prepared database to the created user.
 
 You can always return to the overview with the “Back to overview” button.
@@ -190,7 +190,7 @@ Steps performed:
 3) Connect to `mapcentia`.
     - Connection failure (SQLSTATE `08006`) triggers the elevation prompt.
 4) Ensure the `users` table exists.
-5) Run Centia.io migrations for the `mapcentia` database.
+5) Run GC2 migrations for the `mapcentia` database.
 6) Finish with a success message and a link back to the overview.
 
 Note: For `userdatabase.php` there is no special first/last script requirement.
@@ -208,7 +208,7 @@ The installer inspects exception codes/messages and reacts to specific SQLSTATEs
 - Fresh setup:
     1) Visit `http://localhost:81/install/index.php` and verify environment checks.
     2) If prompted, click “Create database” to create `mapcentia` and run its migrations.
-    3) For each data database you want to enable for Centia.io, click “Install” to open `http://localhost:81/prepare.php?db=<name>` and follow the steps.
+    3) For each data database you want to enable for GC2, click “Install” to open `http://localhost:81/prepare.php?db=<name>` and follow the steps.
     4) After a successful prepare, create the owner user when prompted.
     5) After a successful user creation, change the ownership of the prepared database to the created user. 
 
