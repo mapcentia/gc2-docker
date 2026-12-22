@@ -151,7 +151,7 @@ FROM base AS cron
 
 HEALTHCHECK NONE
 
-RUN apt-get -y update && apt-get -y install cron sudo
+RUN apt-get -y update && apt-get -y install cron
 
 # Gives cron jobs the container's environment back (see gc2-env.sh).
 ADD gc2-env.sh /usr/local/bin/gc2-env
