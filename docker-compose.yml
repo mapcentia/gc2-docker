@@ -10,14 +10,47 @@ services:
       dockerfile: Dockerfile
       target: http
     image: gc2:http
+    volumes:
+      - ./mapfiles:/app/geocloud2/app/wms/mapfiles
+      - ./mapcache:/app/geocloud2/app/wms/mapcache
+      - ./files:/app/geocloud2/app/wms/files
     ports:
       - "81:80"
     networks:
-      - default
       - internal
+      - default
     env_file: conn.env
     depends_on:
       - postgres
+
+  gc2-mapserver:
+    container_name: gc2-mapserver
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: mapserver
+    image: gc2:mapserver
+    env_file: conn.env
+    volumes:
+      - ./mapfiles:/var/www/geocloud2/app/wms/mapfiles
+      - ./mapcache:/var/www/geocloud2/app/wms/mapcache
+      - ./files:/var/www/geocloud2/app/wms/files
+    networks:
+      - internal
+
+  gc2-cron:
+    container_name: gc2-cron
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: cron
+    image: gc2:cron
+    env_file: conn.env
+    volumes:
+      - ./mapfiles:/var/www/geocloud2/app/wms/mapfiles:ro
+      - ./files:/app/geocloud2/app/wms/files
+    networks:
+      - internal
 
   gc2-event:
     container_name: gc2-event
@@ -35,23 +68,43 @@ services:
     depends_on:
       - postgres
 
+  # In production run this container under runsc
+  gc2-functions-runner:
+    container_name: gc2-functions-runner
+    image: mapcentia/gc2-function-runner
+    networks:
+      - internal
+    environment:
+      - GC2_RUNNER_TOKEN=secret
+      - GC2_RUNNER_POOL=1
+
   postgres:
     image: postgis/postgis:16-3.4
-    container_name: postgres
-    restart: unless-stopped
+    container_name: gc2-postgres
 #    ports:
 #      - "5433:5432"
     env_file: conn.env
-#   volumes:
-#     - pgdata:/var/lib/postgresql/data
+    volumes:
+      - pgdata:/var/lib/postgresql/data
     networks:
       - default
       - internal
 
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.7
+    container_name: gc2-elasticsearch
+    networks:
+      - internal
+    environment:
+      - "discovery.type=single-node"
+      - "xpack.security.enabled=false"
+
   redis:
     image: redis:6.2.6
+    container_name: gc2-redis
     networks:
       - internal
 
 volumes:
   pgdata:
+  mapfiles:

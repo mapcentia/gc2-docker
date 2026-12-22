@@ -7,6 +7,14 @@
     log
     encode zstd gzip
     root /app/geocloud2/public
+
+    # GC2-app (SPA): serve index.html as default under /app
+    redir /app /app/
+    handle /app/* {
+        try_files {path} /app/index.html
+        file_server
+    }
+
     php_server {
         root /app/geocloud2/public
         worker {

@@ -1,8 +1,9 @@
 # GC2 Docker
 
 This repository provides a Docker-based setup for running the GC2 stack with FrankenPHP (Caddy), 
-PostgreSQL/PostGIS, and Redis. 
-It includes two app services (HTTP and WebSocket), a Postgres/PostGIS database, and Redis for caching.
+PostgreSQL/PostGIS, Redis and Elasticsearch.
+
+It includes two app services (HTTP and WebSocket), a Postgres/PostGIS database, Elasticsearch for search and Redis for caching.
 
 After installation, you can access the system with the CLI:
 
@@ -27,33 +28,12 @@ See [Getting started](https://gc2.io/docs/start) for more details.
 5. Access services:
    - Web (FrankenPHP/Caddy → app): http://localhost:81/
    - Event (WebSocket service): ws://localhost:82/
-   - Postgres/PostGIS: localhost:5433 (forwarded to container 5432)
 
 To stop: `docker compose down`
 
-## Services overview
-Defined in `docker-compose.yml`:
-- gc2-http
-  - Builds target `http` from `Dockerfile`
-  - Exposes port 81 → 80 in container
-  - Loads env from `conn.env`
-  - Depends on `postgres`
-- gc2-event
-  - Builds target `event` from `Dockerfile`
-  - WebSocket service exposed at ws://localhost:82 (host) → 80 (container)
-  - Loads env from `conn.env`
-  - Depends on `postgres`
-- postgres
-  - Image: `postgis/postgis:16-3.4`
-  - Port 5433 → 5432
-  - Env from `conn.env`
-- redis
-  - Image: `redis:6.2.6`
-  - Internal network only
-
 ## Configuration
 - Environment variables: `conn.env`
-  - POSTGRES_HOST=postgres
+  - POSTGRES_HOST=gc2-postgres
   - POSTGRES_DB=mydb
   - POSTGRES_USER=mydb
   - POSTGRES_PORT=5432
@@ -81,21 +61,14 @@ volumes:
 
 After enabling, run `docker compose up -d` again.
 
-## Common commands
-- Build and start: `docker compose up --build -d`
-- View logs: `docker compose logs -f --tail=100`
-- Rebuild a single service: `docker compose build gc2-http && docker compose up -d gc2-http`
-- Stop and remove: `docker compose down`
-- Clean images (careful): `docker image prune -f`
-
 ## Troubleshooting
 - First build is slow: it compiles native tools and Node modules. Subsequent builds are cached.
 - Port conflicts:
-  - Change `81:80` (HTTP) or `5433:5432` (Postgres) in `docker-compose.yml` if those host ports are in use.
+  - Change `81:80` (HTTP) or `82:80` (WS) in `docker-compose.yml` if those host ports are in use.
 - Database connection issues:
   - Confirm `POSTGRES_*` values in `conn.env`.
   - `docker compose ps` to see container health/status.
-  - `docker compose logs postgres` to inspect database logs.
+  - `docker compose logs gc2-postgres` to inspect database logs.
 - Rebuild after changing app config or PHP settings: `docker compose up --build -d`.
 
 # GC2 Database Install System
@@ -105,39 +78,18 @@ Below explains how to use the GC2 database installer at `http://localhost:81/ins
 - Verify the environment and list available PostgreSQL databases.
 - Install required PostGIS extensions and the GC2 `settings` schema into a selected database.
     - The settings schema is the only required schema for GC2 to work. The installer doesn't change anything else in the database.
-- Create the global `mapcentia` user database (if missing) and run its migrations.
+- Create the global `mapcentia` user database and `gc2scheduler` database (if missing) and run their migrations.
 - Elevate PostgreSQL credentials when necessary (insufficient privileges or connection failures).
 - Create the owner user for a newly prepared database.
 
-## Overview
-The database install system lets you set up GC2 on the PostgreSQL/PostGIS cluster. 
-It performs the following:
-
-- Checks that your server environment is ready (PHP and writable directories).
-- For each non-system database, detects whether PostGIS and the `settings` schema are present.
-- Allows you to initialize databases by creating PostGIS extensions and the settings schema.
-- Runs a set of post-install SQL scripts needed by GC2. The first and last scripts are critical and must succeed (re-run is supported).
-- After a successful prepare, prompts you to create the owner user for that database.
-- After a successful user database creation, prompts yoor to change the ownership of the prepare database and its schema.
-- Ensures the global `mapcentia` database exists and is migrated (stores GC2 users and related metadata).
-
-
 ## Configuration and credentials
 The installer uses connection parameters from environment variables (preferred) or
-`app/conf/Connection.php` as a fallback. Environment variables:
-
-- `POSTGRES_HOST` (e.g., `postgres`)
-- `POSTGRES_DB` (default: `postgres`)
-- `POSTGRES_USER` (e.g., `gc2`)
-- `POSTGRES_PORT` (default: `5432`)
-- `POSTGRES_PASSWORD`
-- `POSTGRES_PGBOUNCER` (default: `false`)
+`app/conf/Connection.php` as a fallback. 
 
 If the configured credentials lack privileges to create extensions, schemas, or databases,
 the installer will show a form where you can enter elevated PostgreSQL credentials
 (typically a superuser or a role with the required rights).
 Your inputs are used only for the current operation and page reload.
-
 
 ## Pages and workflow
 ### 1) Index (overview):
@@ -152,7 +104,7 @@ What it does:
 - If `mapcentia` database is missing, shows a warning with a button to create it (`http://localhost:81/userdatabase.php`).
 - For databases missing requirements, shows an “Install” action that links to `http://localhost:81/prepare.php?db=<name>`.
 
-System databases that are ignored by the prepare action include: `template0`, `template1`, `postgres`, `postgis_template`, `mapcentia`, `rdsadmin`.
+System databases that are ignored by the prepare action include: `template0`, `template1`, `postgres`, `mapcentia`, `rdsadmin`.
 
 
 ### 2) Prepare a database for GC2: `http://localhost:81/install/prepare.php?db=<yourdb>`
@@ -178,22 +130,18 @@ Steps performed:
 You can always return to the overview with the “Back to overview” button.
 
 
-### 3) Create the global user database: `http://localhost:81/install/userdatabase.php`
-This page ensures the global `mapcentia` database exists and applies migrations.
+### 3) Create and migrate the system databases: `public/install/systemdatabase.php?db=<name>`
+`<name>` is `mapcentia` (the global user database) or `gc2scheduler` (the scheduler's jobs and run registry). Any other name gives a 404.
 
-Steps performed:
-1) Connect to the cluster (default database).
-    - If connection fails, an elevation form is shown.
-2) Create `mapcentia` if missing.
-    - Duplicate database (SQLSTATE `42P04`) is treated as already existing.
-    - Insufficient privileges (SQLSTATE `42501`) triggers the elevation prompt.
-3) Connect to `mapcentia`.
-    - Connection failure (SQLSTATE `08006`) triggers the elevation prompt.
-4) Ensure the `users` table exists.
-5) Run GC2 migrations for the `mapcentia` database.
-6) Finish with a success message and a link back to the overview.
+Opening the page only shows the state of the database. Pressing the button:
+1) Creates the database if it is missing (`CREATE DATABASE ... TEMPLATE=template0`).
+   - Duplicate database (SQLSTATE `42P04`) is treated as already existing.
+   - Any other failure, e.g. insufficient privileges (SQLSTATE `42501`), shows the elevation form.
+2) Creates the base table (`sql/createUserTable.sql` or `sql/createSchedulerTable.sql`).
+3) Runs the migrations from `app/migration/Sql::mapcentia()` or `Sql::gc2scheduler()`. Each statement shows an OK or SKIP badge; SKIP normally means the change is already applied (hover the badge for the reason).
+4) Checks that the required tables exist (`users`, or `jobs` and `started_jobs`). If they do not, the elevation form is shown so the run can be retried.
 
-Note: For `userdatabase.php` there is no special first/last script requirement.
+The page can be run again at any time, e.g. after an upgrade of GC2, to apply new migrations.
 
 
 ## Handled error codes and elevation prompts
