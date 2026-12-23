@@ -70,7 +70,7 @@ RUN cd ~ &&\
 RUN install-php-extensions \
     gd \
     dba \
-	redis \
+	redis-6.3.0 \
 	zip \
 	pgsql \
 	pdo_pgsql \
